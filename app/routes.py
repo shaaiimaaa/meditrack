@@ -113,20 +113,25 @@ def recherche():
 @api.get("/api/rendezvous")
 @require_auth()
 def rendezvous_liste():
-    base = (
-        "SELECT r.id, r.patient_id, r.medecin_id, r.date_heure, r.motif "
-        "FROM rendezvous r"
-    )
     role = g.user["role"]
     with engine().connect() as conn:
         if role == "patient":
-            rows = conn.execute(text(base + " WHERE r.patient_id = :p ORDER BY r.date_heure"),
-                                {"p": g.user["patient_id"]}).mappings().all()
+            rows = conn.execute(
+                text("SELECT id, patient_id, medecin_id, date_heure, motif FROM rendezvous "
+                     "WHERE patient_id = :p ORDER BY date_heure"),
+                {"p": g.user["patient_id"]},
+            ).mappings().all()
         elif role == "medecin":
-            rows = conn.execute(text(base + " WHERE r.medecin_id = :m ORDER BY r.date_heure"),
-                                {"m": g.user["id"]}).mappings().all()
+            rows = conn.execute(
+                text("SELECT id, patient_id, medecin_id, date_heure, motif FROM rendezvous "
+                     "WHERE medecin_id = :m ORDER BY date_heure"),
+                {"m": g.user["id"]},
+            ).mappings().all()
         else:
-            rows = conn.execute(text(base + " ORDER BY r.date_heure")).mappings().all()
+            rows = conn.execute(
+                text("SELECT id, patient_id, medecin_id, date_heure, motif FROM rendezvous "
+                     "ORDER BY date_heure")
+            ).mappings().all()
     return jsonify([_row(r) for r in rows])
 
 

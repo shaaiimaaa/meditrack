@@ -100,8 +100,9 @@ jobs:
       - name: Verdict du scan dynamique
         if: always()
         run: |
-          if [ "${{ steps.zap.outcome }}" != "success" ]; then
-            echo "Le scan ZAP a trouvé des failles classées FAIL (voir l'artefact dast-et-preuves)."
-            exit 1
-          fi
+          case "${{ steps.zap.outcome }}" in
+            success) ;;
+            skipped) echo "Le scan ZAP n'a pas pu être lancé (étape précédente en échec)."; exit 1 ;;
+            *) echo "Le scan ZAP a trouvé des failles classées FAIL (voir l'artefact dast-et-preuves)."; exit 1 ;;
+          esac
           echo "Aucune faille FAIL trouvée par ZAP."

@@ -15,4 +15,9 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 kubectl get nodes -o wide
+# k3s crée CoreDNS quelques secondes après le démarrage : on attend qu'il existe.
+for _ in $(seq 1 90); do
+  kubectl -n kube-system get deployment coredns >/dev/null 2>&1 && break
+  sleep 2
+done
 kubectl -n kube-system wait --for=condition=Available deployment/coredns --timeout=180s
