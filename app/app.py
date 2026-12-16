@@ -87,7 +87,7 @@ def login():
     TOKENS[token] = data["user"]
     return jsonify(token=token)
 
-# ===== ROUTE VULNERABLE (IDOR) : M4 =====
+
 @app.get("/records/<int:record_id>")
 def get_record(record_id):
     if g.user_id is None:
@@ -95,7 +95,10 @@ def get_record(record_id):
     rec = db().execute("SELECT * FROM records WHERE id=?", (record_id,)).fetchone()
     if rec is None:
         abort(404)
-    return jsonify(dict(rec))   # AUCUN controle de propriete
+    if rec["owner_id"] != g.user_id and g.role not in ("doctor", "admin"):
+        abort(403)
+    return jsonify(dict(rec)) 
+
 
 @app.get("/metrics")
 def metrics():
