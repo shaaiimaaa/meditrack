@@ -1,0 +1,3 @@
+mer. 16 déc. 2026 22:15:54 CET
+{"diagnosis":"Dossier test bob","id":2,"owner_id":2}
+
