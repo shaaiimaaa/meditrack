@@ -1,0 +1,19 @@
+Commande : kubectl get networkpolicy -n meditrack
+NAME                POD-SELECTOR    AGE
+allow-dns           <none>          2m22s
+app-allow-http      app=meditrack   2m22s
+app-egress-to-db    app=meditrack   2m22s
+db-allow-from-app   app=postgres    2m22s
+default-deny-all    <none>          2m22s
+
+Commande : kubectl apply -f tests/k8s/pod-test-reseau.yaml
+pod/test-reseau created
+pod/test-reseau condition met
+
+Test 1 (base injoignable depuis pod non autorise) :
+command terminated with exit code 1
+code de sortie : 1
+
+Test 2 (application joignable et connectee a la base) :
+{"status":"ok"}
+
