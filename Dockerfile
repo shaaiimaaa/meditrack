@@ -19,6 +19,6 @@ ENV PYTHONPATH=/deps \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 EXPOSE 8080
-# FAILLE F2 (mauvaise configuration) : l'image est forcée à tourner en root.
-USER root
+# Correction F2 : utilisateur non privilégié explicite (65532 = « nonroot » de Chainguard).
+USER 65532:65532
 ENTRYPOINT ["/usr/bin/python", "-m", "app.serve"]

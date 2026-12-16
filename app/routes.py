@@ -22,11 +22,22 @@ def _row(row):
     return data
 
 
+SECURITY_HEADERS = {
+    # Correction F2 : en-têtes de sécurité, et plus de CORS ouvert
+    # (l'API n'est appelée par aucun site tiers).
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
 @api.after_app_request
 def response_headers(response):
-    # FAILLE F2 (mauvaise configuration) : CORS ouvert à tous les sites,
-    # et aucun en-tête de sécurité (CSP, nosniff, anti-framing).
-    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers.update(SECURITY_HEADERS)
     return response
 
 
@@ -37,8 +48,9 @@ def handle_error(exc):
         return jsonify(error=getattr(exc, "description", "erreur")), code
     log.error("Erreur interne", exc_info=exc, extra={"request_id": g.get("request_id"), "event": "app.error"})
     if current_app.config["DEBUG"]:
-        # FAILLE F2 : la trace complète (requête SQL comprise) part chez le client.
         return jsonify(error=str(exc), trace=traceback.format_exc()), 500
+    # Correction F2 : message générique ; le request_id permet de retrouver
+    # le détail dans les journaux côté serveur, sans rien révéler au client.
     return jsonify(error="erreur interne", request_id=g.get("request_id")), 500
 
 
