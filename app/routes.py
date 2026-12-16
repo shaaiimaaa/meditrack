@@ -91,9 +91,11 @@ def me():
 @api.get("/api/dossiers/<int:dossier_id>")
 @require_auth("patient", "medecin")
 def dossier(dossier_id):
-    # FAILLE F5 (contrôle d'accès défaillant, accès direct à un objet) :
-    # on vérifie le rôle, mais pas que le dossier appartient au patient connecté.
-    # Un patient peut lire le dossier de n'importe quel autre patient en changeant l'id.
+    # Correction F5 : un patient ne peut lire QUE son propre dossier.
+    # Tout refus est journalisé (security.access_denied) et compté dans les métriques.
+    if g.user["role"] == "patient" and g.user["patient_id"] != dossier_id:
+        record_access_denied("dossier d'un autre patient")
+        return jsonify(error="accès refusé"), 403
     with engine().connect() as conn:
         row = conn.execute(
             text(
