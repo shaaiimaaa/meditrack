@@ -1,0 +1,4 @@
+# FICHIER DE TEST - preuve que le pipeline bloque une dépendance vulnérable.
+# PyJWT 1.7.1 est touché par CVE-2022-29217 (HIGH), corrigée en 2.4.0.
+# Cette pull request ne doit JAMAIS être fusionnée.
+PyJWT==1.7.1
