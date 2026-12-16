@@ -95,6 +95,17 @@ jobs:
           kubectl -n meditrack logs deployment/meditrack --tail=-1 | grep '"security.suspected_injection"' | head -5 | tee preuves-ci/journaux-detection.txt
           test -s preuves-ci/journaux-detection.txt
 
+      - name: Diagnostic du cluster (en cas d'échec)
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n meditrack get events --sort-by=.lastTimestamp | tail -40 || true
+          kubectl -n meditrack describe replicasets | grep -iE "error|denied|refus|forbidden|Warning" | head -20 || true
+          for d in postgres meditrack; do
+            echo "=== journaux $d ==="; kubectl -n meditrack logs deployment/$d --tail=60 || true
+          done
+          kubectl get validatingpolicies.policies.kyverno.io -o yaml | grep -iE -A3 "status|message|reason" | head -40 || true
+
       - name: Archiver les rapports et les preuves
         if: always()
         uses: actions/upload-artifact@v4
