@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: MediTrack API
+  version: "1.0"
+  description: Rendez-vous et dossiers patients (données fictives). Sert aussi de carte pour le scan ZAP.
+servers:
+  - url: http://localhost:8080
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearer: []
+paths:
+  /health:
+    get:
+      security: []
+      responses:
+        "200": { description: Service et base disponibles }
+  /api/login:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: { type: string, example: dr.haddad }
+                password: { type: string, example: mot-de-passe }
+      responses:
+        "200": { description: Token JWT }
+        "401": { description: Identifiants invalides }
+  /api/me:
+    get:
+      responses:
+        "200": { description: Utilisateur connecté }
+  /api/dossiers/{id}:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, example: 1 }
+      responses:
+        "200": { description: Dossier médical }
+        "403": { description: Accès refusé }
+        "404": { description: Dossier introuvable }
+  /api/patients/recherche:
+    get:
+      parameters:
+        - name: nom
+          in: query
+          required: true
+          schema: { type: string, example: Ben }
+      responses:
+        "200": { description: Patients dont le nom correspond }
+  /api/rendezvous:
+    get:
+      responses:
+        "200": { description: Rendez-vous visibles pour l'utilisateur }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                patient_id: { type: integer, example: 1 }
+                medecin_id: { type: integer, example: 5 }
+                date_heure: { type: string, example: "2026-12-20T09:00:00" }
+                motif: { type: string, example: Consultation }
+      responses:
+        "201": { description: Rendez-vous créé }

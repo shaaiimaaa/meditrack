@@ -1,14 +1,15 @@
 # Pipeline DevSecOps MediTrack — responsable : M1
-# Chaque job de sécurité casse le build selon docs/politique-de-blocage.md
-# Les jobs tournent en parallèle ; deploy et dast attendront qu'ils soient tous verts.
-# Aucun outil n'est tiré de Docker Hub (limite de téléchargements anonymes, erreur 429) :
-# Trivy et Gitleaks viennent de GHCR, Semgrep est installé depuis PyPI.
+# 1. Tests + 5 contrôles de sécurité en parallèle : chacun casse le build
+#    selon docs/politique-de-blocage.md.
+# 2. Seulement si TOUT est vert : déploiement sur un cluster éphémère + scan ZAP
+#    authentifié (le test dynamique exige une cible en marche).
+# Aucun outil n'est tiré de Docker Hub (limite de téléchargements anonymes, erreur 429).
 
 name: DevSecOps
 
 on:
   push:
-    branches: [main]
+    branches: [main, vulnerable]
   pull_request:
 
 permissions:
@@ -18,9 +19,31 @@ jobs:
   # ===================== TEST ======================
   unit-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16-alpine
+        env:
+          POSTGRES_DB: meditrack
+          POSTGRES_USER: meditrack
+          POSTGRES_HOST_AUTH_METHOD: trust   # base jetable du job, sans mot de passe
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U meditrack"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v5
-      - run: echo "Tests applicatifs à ajouter quand l'application existe"
+      - name: Installer les dépendances
+        run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt pytest
+      - name: Tests fonctionnels et de sécurité
+        env:
+          DATABASE_URL: postgresql+psycopg2://meditrack@localhost:5432/meditrack
+        run: |
+          export SEED_PASSWORD="ci-$(openssl rand -hex 12)"
+          .venv/bin/python -m pytest -v -W ignore::DeprecationWarning tests/
+      - name: Test des règles de détection (promtool)
+        run: >
+          docker run --rm -v "$PWD/observability:/obs:ro" --entrypoint promtool
+          quay.io/prometheus/prometheus:latest test rules /obs/alert-rules.test.yaml
 
   # ==================== SÉCURITÉ ===================
   # 1) Analyse statique du code (SAST)
@@ -40,24 +63,20 @@ jobs:
           docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:latest
           fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
 
-  # 3) Construction et analyse de l'image de conteneur
+  # 3) Construction et analyse de l'image de conteneur (vulnérabilités ET secrets)
   image-trivy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Pas encore de Dockerfile
-        if: hashFiles('Dockerfile') == ''
-        run: echo "Dockerfile absent, scan d'image ignoré (M2 l'ajoutera)"
       - name: Construire l'image
-        if: hashFiles('Dockerfile') != ''
         run: docker build -t meditrack:${{ github.sha }} .
       - name: Scanner l'image
-        if: hashFiles('Dockerfile') != ''
         run: >
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:latest
-          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 meditrack:${{ github.sha }}
+          image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          meditrack:${{ github.sha }}
 
-  # 4) Détection de secrets, avec caviardage (--redact)
+  # 4) Détection de secrets dans tout l'historique, avec caviardage (--redact)
   secrets-gitleaks:
     runs-on: ubuntu-latest
     steps:
@@ -69,32 +88,16 @@ jobs:
           -c "git config --global --add safe.directory /repo && gitleaks git --redact --verbose /repo"
 
   # 5) Fichiers de déploiement : Dockerfile et manifests Kubernetes
+  #    (tests/ est exclu : il contient un pod VOLONTAIREMENT non conforme pour la démo Kyverno)
   iac-trivy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: >
           docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:latest
-          config --severity HIGH,CRITICAL --exit-code 1 /src
+          config --severity HIGH,CRITICAL --skip-dirs /src/tests --exit-code 1 /src
 
-  # ===================== DEPLOY ====================
-  # À activer quand le cluster de M2 est prêt.
-  # Le cluster local n'est pas joignable depuis les runners de GitHub :
-  # il faut installer un runner auto-hébergé sur la machine du cluster,
-  # avec le label "cluster-local".
-  #
-  # deploy-staging:
-  #   needs: [unit-tests, sast-semgrep, deps-trivy, image-trivy, secrets-gitleaks, iac-trivy]
-  #   runs-on: [self-hosted, cluster-local]
-  #   steps:
-  #     - uses: actions/checkout@v5
-  #     - run: kubectl apply -n staging -f k8s/
-
-  # ====================== DAST =====================
-  # À compléter par M3 : scan ZAP authentifié contre l'instance staging.
-  #
-  # dast-zap:
-  #   needs: deploy-staging
-  #   runs-on: [self-hosted, cluster-local]
-  #   steps:
-  #     - run: echo "scan ZAP authentifié"
+  # =========== DÉPLOIEMENT + DAST (après la sécurité) ===========
+  deploy-dast:
+    needs: [unit-tests, sast-semgrep, deps-trivy, image-trivy, secrets-gitleaks, iac-trivy]
+    uses: ./.github/workflows/deploy-dast.yml

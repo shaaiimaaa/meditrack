@@ -1,0 +1,70 @@
+# Contrôle d'admission : tout pod du namespace meditrack qui ne respecte pas
+# ces règles est REFUSÉ à la création (failureAction: Enforce).
+# Kyverno applique aussi automatiquement ces règles aux Deployments.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: meditrack-durcissement
+  annotations:
+    policies.kyverno.io/title: Durcissement obligatoire des pods MediTrack
+spec:
+  background: false
+  rules:
+    - name: interdire-root
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["meditrack"]
+      validate:
+        failureAction: Enforce
+        message: "Le pod doit s'exécuter sans root (spec.securityContext.runAsNonRoot: true)."
+        pattern:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+    - name: interdire-privileges
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["meditrack"]
+      validate:
+        failureAction: Enforce
+        message: "Chaque conteneur doit avoir allowPrivilegeEscalation: false, ne pas être privilégié et avoir un système de fichiers en lecture seule."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  =(privileged): false
+                  readOnlyRootFilesystem: true
+    - name: exiger-limites
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["meditrack"]
+      validate:
+        failureAction: Enforce
+        message: "Chaque conteneur doit déclarer des limites CPU et mémoire."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+    - name: interdire-latest
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["meditrack"]
+      validate:
+        failureAction: Enforce
+        message: "Chaque image doit avoir une étiquette précise (pas de « latest »)."
+        pattern:
+          spec:
+            containers:
+              - image: "*:* & !*:latest"

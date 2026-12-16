@@ -1,0 +1,16 @@
+# Secrets locaux : jamais dans le dépôt
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Rapports générés
+zap/*.html
+zap/*.json
