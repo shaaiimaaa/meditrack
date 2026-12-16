@@ -1,6 +1,8 @@
 # Pipeline DevSecOps MediTrack — responsable : M1
 # Chaque job de sécurité casse le build selon docs/politique-de-blocage.md
 # Les jobs tournent en parallèle ; deploy et dast attendront qu'ils soient tous verts.
+# Aucun outil n'est tiré de Docker Hub (limite de téléchargements anonymes, erreur 429) :
+# Trivy et Gitleaks viennent de GHCR, Semgrep est installé depuis PyPI.
 
 name: DevSecOps
 
@@ -24,10 +26,9 @@ jobs:
   # 1) Analyse statique du code (SAST)
   sast-semgrep:
     runs-on: ubuntu-latest
-    container:
-      image: semgrep/semgrep
     steps:
       - uses: actions/checkout@v5
+      - run: pipx install semgrep
       - run: semgrep scan --config auto --severity ERROR --error
 
   # 2) Analyse des dépendances
@@ -36,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: >
-          docker run --rm -v "$PWD:/src" aquasec/trivy:latest
+          docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:latest
           fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
 
   # 3) Construction et analyse de l'image de conteneur
@@ -53,7 +54,7 @@ jobs:
       - name: Scanner l'image
         if: hashFiles('Dockerfile') != ''
         run: >
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:latest
           image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 meditrack:${{ github.sha }}
 
   # 4) Détection de secrets, avec caviardage (--redact)
@@ -64,7 +65,7 @@ jobs:
         with:
           fetch-depth: 0   # tout l'historique, pas seulement le dernier commit
       - run: >
-          docker run --rm -v "$PWD:/repo" --entrypoint sh zricethezav/gitleaks:latest
+          docker run --rm -v "$PWD:/repo" --entrypoint sh ghcr.io/gitleaks/gitleaks:latest
           -c "git config --global --add safe.directory /repo && gitleaks git --redact --verbose /repo"
 
   # 5) Fichiers de déploiement : Dockerfile et manifests Kubernetes
@@ -73,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: >
-          docker run --rm -v "$PWD:/src" aquasec/trivy:latest
+          docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:latest
           config --severity HIGH,CRITICAL --exit-code 1 /src
 
   # ===================== DEPLOY ====================
