@@ -111,14 +111,14 @@ def dossier(dossier_id):
 @require_auth("medecin", "secretaire")
 def recherche():
     nom = request.args.get("nom", "")
-    # FAILLE F4 (injection SQL) : la saisie est collée directement dans la requête.
-    # Exemple : nom=' OR 1=1 -- renvoie tous les patients.
-    sql = (
+    # Correction F4 : requête paramétrée. La saisie n'est plus jamais interprétée
+    # comme du SQL ; « ' OR 1=1 -- » est cherché comme un simple texte.
+    sql = text(
         "SELECT id, nom, prenom, date_naissance FROM patients "
-        f"WHERE nom ILIKE '%{nom}%' ORDER BY nom"
+        "WHERE nom ILIKE :motif ORDER BY nom"
     )
     with engine().connect() as conn:
-        rows = conn.execute(text(sql)).mappings().all()
+        rows = conn.execute(sql, {"motif": f"%{nom[:100]}%"}).mappings().all()
     return jsonify([_row(r) for r in rows])
 
 
