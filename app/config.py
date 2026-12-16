@@ -2,9 +2,9 @@ import os
 
 
 class Config:
-    # FAILLE F3 (secret exposé) : la clé qui signe les tokens JWT est écrite
-    # en dur dans le code. Quiconque lit le dépôt peut fabriquer un token valide.
-    JWT_SECRET = "***REMOVED***"
+    # Correction F3 : la clé JWT est fournie à l'exécution (Secret Kubernetes ou
+    # variable locale), jamais écrite dans le code. L'ancienne clé a été révoquée.
+    JWT_SECRET = os.environ.get("JWT_SECRET", "")
 
     # Correction F2 : debug désactivé par défaut. Ne l'activer qu'en local,
     # avec MEDITRACK_DEBUG=1 ; jamais dans le cluster.

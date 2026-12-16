@@ -15,6 +15,8 @@ def create_app(overrides=None):
     app.config.from_object(Config)
     if overrides:
         app.config.update(overrides)
+    if len(app.config.get("JWT_SECRET") or "") < 32:
+        raise RuntimeError("JWT_SECRET absent ou trop court (32 caractères minimum) : démarrage refusé.")
     init_engine(app)
     init_observability(app)
     app.register_blueprint(api)

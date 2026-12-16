@@ -5,6 +5,7 @@ Ils passent une fois les failles corrigées.
 Prérequis : une base PostgreSQL vide accessible via DATABASE_URL, et SEED_PASSWORD.
 """
 import os
+import secrets
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -22,7 +23,8 @@ def client():
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS rendezvous, users, patients CASCADE"))
     init_db(DB_URL)
-    app = create_app({"DATABASE_URL": DB_URL, "TESTING": True})
+    app = create_app({"DATABASE_URL": DB_URL, "TESTING": True,
+                      "JWT_SECRET": os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48)})
     return app.test_client()
 
 
@@ -96,6 +98,12 @@ def test_securite_en_tetes(client):
     response = client.get("/health")
     assert response.headers.get("X-Content-Type-Options") == "nosniff"
     assert response.headers.get("Access-Control-Allow-Origin") is None
+
+
+def test_securite_demarrage_refuse_sans_cle():
+    """F3 : sans clé fournie à l'exécution, l'application refuse de démarrer."""
+    with pytest.raises(RuntimeError):
+        create_app({"DATABASE_URL": DB_URL, "JWT_SECRET": ""})
 
 
 def test_securite_cle_jwt_fournie_a_l_execution():
