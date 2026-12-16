@@ -1,0 +1,10 @@
+# HELP app_http_responses_total Reponses HTTP
+# TYPE app_http_responses_total counter
+app_http_responses_total{method="POST",route="/login",status="200"} 1.0
+app_http_responses_total{method="GET",route="/records/<int:record_id>",status="403"} 1.0
+app_http_responses_total{method="GET",route="/records/<int:record_id>",status="200"} 1.0
+# HELP app_http_responses_created Reponses HTTP
+# TYPE app_http_responses_created gauge
+app_http_responses_created{method="POST",route="/login",status="200"} 1.7974573433056731e+09
+app_http_responses_created{method="GET",route="/records/<int:record_id>",status="403"} 1.7974573433249497e+09
+app_http_responses_created{method="GET",route="/records/<int:record_id>",status="200"} 1.7974573433365586e+09
