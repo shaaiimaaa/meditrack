@@ -1,52 +1,16 @@
-# Version control / CI
 .git
-.gitignore
-.gitattributes
-.gitlab-ci.yml
-.gitlab/
-.github/
-
-# Secrets and local configuration (never in the image or build context)
+.github
 .env
 .env.*
-*.pem
-*.key
-
-# Dependencies and caches (rebuilt inside the image)
-node_modules
-__pycache__
-**/__pycache__
-*.py[cod]
-**/*.py[cod]
 .venv
 venv
-.pytest_cache
-.mypy_cache
-.ruff_cache
-
-# Not needed at runtime
-docs/
-preuves/
-k8s/
-kyverno/
-scripts/
-*.md
-**/*.md
-
-# Tests and test fixtures
-tests/
-**/tests/
-test_*.py
-*_test.py
-**/test_*.py
-**/*_test.py
-conftest.py
-**/conftest.py
-
-# Tooling / local junk
-.trivyignore
-Makefile
-docker-compose*.yml
-*.log
-.DS_Store
-Thumbs.db
+__pycache__
+*.pyc
+tests
+docs
+k8s
+kyverno
+observability
+scripts
+preuves
+zap

@@ -1,0 +1,129 @@
+# Déploiement sur un cluster Kubernetes éphémère (environnement dédié), preuves
+# du durcissement, scan dynamique authentifié (ZAP) et détection de l'attaque.
+# - Appelé par devsecops.yml APRÈS les contrôles de sécurité (étape bloquante).
+# - Lancé aussi sur la branche « vulnerable », pour confirmer les failles AVANT correction.
+name: Déploiement et DAST
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [vulnerable]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-dast:
+    # Ubuntu 22.04 : sur 24.04, le profil AppArmor de containerd bloque les signaux
+    # entre processus d'un même conteneur (PostgreSQL ne peut plus démarrer).
+    # Bug connu de l'hôte (Launchpad #2065423), sans lien avec nos manifests.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+      IMAGE: meditrack:${{ github.sha }}
+      BASE: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Construire l'image
+        run: docker build -t "$IMAGE" .
+
+      - name: Créer le cluster éphémère (k3s)
+        run: bash scripts/ci-k3s.sh
+
+      - name: Charger l'image dans le cluster
+        run: docker save "$IMAGE" | sudo k3s ctr images import -
+
+      - name: Installer Kyverno et les politiques d'admission
+        run: |
+          kubectl create -f https://github.com/kyverno/kyverno/releases/download/v1.20.0/install.yaml >/dev/null
+          kubectl -n kyverno wait --for=condition=Available deployment --all --timeout=300s
+          for i in $(seq 1 20); do kubectl apply -f kyverno/ && break; sleep 5; done
+          kubectl get validatingpolicies.policies.kyverno.io
+
+      - name: Déployer MediTrack (secrets générés à la volée, réseau segmenté)
+        run: |
+          kubectl apply -f k8s/00-namespace.yaml -f k8s/10-serviceaccounts.yaml
+          bash scripts/create-secrets.sh
+          kubectl apply -f k8s/40-networkpolicies.yaml
+          kubectl apply -f k8s/20-postgres.yaml
+          sed "s|image: meditrack:dev|image: ${IMAGE}|" k8s/30-app.yaml | kubectl apply -f -
+          kubectl -n meditrack rollout status deployment/postgres --timeout=240s
+          kubectl -n meditrack rollout status deployment/meditrack --timeout=240s
+          kubectl -n meditrack get pods -o wide
+
+      - name: "Preuve : une charge non durcie est refusée par Kyverno"
+        run: |
+          mkdir -p preuves-ci
+          # Kyverno enregistre son webhook quelques secondes après la politique : on réessaie.
+          for i in $(seq 1 24); do
+            if kubectl apply -f tests/k8s/pod-non-conforme.yaml 2> preuves-ci/refus-admission.txt; then
+              kubectl -n meditrack delete pod pod-non-conforme --wait=false >/dev/null 2>&1 || true
+              sleep 5
+            else
+              break
+            fi
+          done
+          cat preuves-ci/refus-admission.txt
+          grep -q "Refusé" preuves-ci/refus-admission.txt || { echo "ERREUR : le pod non conforme n'a pas été refusé par Kyverno"; exit 1; }
+
+      - name: "Preuve : segmentation réseau (la base n'est joignable que par l'application)"
+        run: |
+          kubectl apply -f tests/k8s/pod-test-reseau.yaml
+          kubectl -n meditrack wait --for=condition=Ready pod/test-reseau --timeout=180s
+          {
+            echo "Depuis un pod quelconque vers postgres:5432 :"
+            if kubectl -n meditrack exec test-reseau -- nc -w 3 postgres 5432 </dev/null; then
+              echo "ERREUR : connexion acceptée"; exit 1
+            fi
+            echo "=> bloqué par les NetworkPolicies (attendu)"
+          } | tee preuves-ci/segmentation-reseau.txt
+          nohup kubectl -n meditrack port-forward svc/meditrack 8080:80 > /tmp/port-forward.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS "$BASE/health" && break; sleep 2; done
+          echo "=> l'application (et sa base) reste joignable après segmentation" | tee -a preuves-ci/segmentation-reseau.txt
+
+      - name: Scan dynamique authentifié (OWASP ZAP)
+        id: zap
+        continue-on-error: true
+        run: bash scripts/ci-zap.sh
+
+      - name: "Preuve : l'attaque est visible dans la télémétrie"
+        if: always()
+        run: |
+          SEED_PASSWORD=$(kubectl -n meditrack get secret meditrack-secrets -o jsonpath='{.data.seed-password}' | base64 -d) \
+            bash scripts/attaques.sh injection > preuves-ci/attaque-injection.txt
+          curl -fsS "$BASE/metrics" | grep -E '^meditrack_(suspected_injection|access_denied|login_failures)_total' | tee preuves-ci/metriques-securite.txt
+          kubectl -n meditrack logs deployment/meditrack --tail=-1 | grep '"security.suspected_injection"' | head -5 | tee preuves-ci/journaux-detection.txt
+          test -s preuves-ci/journaux-detection.txt
+
+      - name: Diagnostic du cluster (en cas d'échec)
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n meditrack get events --sort-by=.lastTimestamp | tail -40 || true
+          kubectl -n meditrack describe replicasets | grep -iE "error|denied|refus|forbidden|Warning" | head -20 || true
+          for d in postgres meditrack; do
+            echo "=== journaux $d ==="; kubectl -n meditrack logs deployment/$d --tail=60 || true
+          done
+          kubectl get validatingpolicies.policies.kyverno.io -o yaml | grep -iE -A3 "status|message|reason" | head -40 || true
+
+      - name: Archiver les rapports et les preuves
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-et-preuves
+          path: |
+            zap/zap-rapport.*
+            preuves-ci/
+
+      - name: Verdict du scan dynamique
+        if: always()
+        run: |
+          case "${{ steps.zap.outcome }}" in
+            success) ;;
+            skipped) echo "Le scan ZAP n'a pas pu être lancé (étape précédente en échec)."; exit 1 ;;
+            *) echo "Le scan ZAP a trouvé des failles classées FAIL (voir l'artefact dast-et-preuves)."; exit 1 ;;
+          esac
+          echo "Aucune faille FAIL trouvée par ZAP."

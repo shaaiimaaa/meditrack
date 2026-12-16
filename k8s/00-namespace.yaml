@@ -1,0 +1,13 @@
+# Espace de noms dédié.
+# Pod Security Admission : niveau « baseline » imposé (bloque les pods privilégiés,
+# l'accès au réseau de l'hôte…) et avertissement au niveau « restricted ».
+# Les règles plus strictes (pas de root, lecture seule, limites, pas de « latest »)
+# sont imposées par Kyverno (kyverno/politiques.yaml) : défense en profondeur.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: meditrack
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
