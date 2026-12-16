@@ -1,0 +1,15 @@
+# Pod volontairement NON durci : il doit être refusé par Kyverno
+# (root, image « latest », pas de limites, élévation de privilèges permise).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-non-conforme
+  namespace: meditrack
+spec:
+  containers:
+    - name: test
+      image: public.ecr.aws/docker/library/busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: true

@@ -1,0 +1,47 @@
+# Contrôle d'admission (Kyverno 1.20, format ValidatingPolicy en CEL) :
+# tout pod du namespace meditrack qui ne respecte pas ces règles est REFUSÉ
+# à la création (validationActions: Deny).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: meditrack-durcissement
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: meditrack
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: conteneurs
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: >-
+        has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot)
+        && object.spec.securityContext.runAsNonRoot == true
+      message: "Refusé : le pod doit s'exécuter sans root (spec.securityContext.runAsNonRoot: true)."
+    - expression: >-
+        variables.conteneurs.all(c, has(c.securityContext) && has(c.securityContext.allowPrivilegeEscalation)
+        && c.securityContext.allowPrivilegeEscalation == false)
+      message: "Refusé : chaque conteneur doit déclarer allowPrivilegeEscalation: false."
+    - expression: >-
+        variables.conteneurs.all(c, !has(c.securityContext) || !has(c.securityContext.privileged)
+        || c.securityContext.privileged == false)
+      message: "Refusé : aucun conteneur privilégié n'est autorisé."
+    - expression: >-
+        variables.conteneurs.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem)
+        && c.securityContext.readOnlyRootFilesystem == true)
+      message: "Refusé : le système de fichiers racine doit être en lecture seule."
+    - expression: >-
+        variables.conteneurs.all(c, has(c.resources) && has(c.resources.limits)
+        && 'cpu' in c.resources.limits && 'memory' in c.resources.limits)
+      message: "Refusé : chaque conteneur doit déclarer des limites CPU et mémoire."
+    - expression: "variables.conteneurs.all(c, c.image.contains(':') && !c.image.endsWith(':latest'))"
+      message: "Refusé : chaque image doit avoir une étiquette précise (pas de « latest »)."

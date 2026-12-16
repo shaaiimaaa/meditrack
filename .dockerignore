@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+.venv
+venv
+__pycache__
+*.pyc
+tests
+docs
+k8s
+kyverno
+observability
+scripts
+preuves
+zap

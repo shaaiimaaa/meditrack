@@ -1,0 +1,8 @@
+40018	FAIL	(Injection SQL)
+40019	FAIL	(Injection SQL - MySQL)
+40020	FAIL	(Injection SQL - Hypersonic)
+40021	FAIL	(Injection SQL - Oracle)
+40022	FAIL	(Injection SQL - PostgreSQL)
+40024	FAIL	(Injection SQL - SQLite)
+90022	FAIL	(Divulgation d'erreur applicative)
+10098	FAIL	(Mauvaise configuration cross-domain / CORS)

@@ -1,0 +1,26 @@
+# Règles d'alerte Prometheus : détection d'attaques dans la télémétrie de MediTrack.
+# Testées automatiquement dans le pipeline avec « promtool test rules ».
+groups:
+  - name: meditrack-securite
+    rules:
+      - alert: MeditrackTentativeInjection
+        expr: increase(meditrack_suspected_injection_total[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tentative d'injection détectée sur {{ $labels.endpoint }}"
+          runbook: docs/plan-reponse-incident.md
+      - alert: MeditrackAccesAnormaux
+        expr: sum(increase(meditrack_access_denied_total[5m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus de 5 accès refusés en 5 minutes : exploration possible des identifiants de dossiers"
+          runbook: docs/plan-reponse-incident.md
+      - alert: MeditrackBourrageIdentifiants
+        expr: increase(meditrack_login_failures_total[5m]) > 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus de 10 échecs de connexion en 5 minutes"
+          runbook: docs/plan-reponse-incident.md

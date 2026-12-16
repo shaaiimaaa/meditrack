@@ -1,0 +1,35 @@
+# Test unitaire des règles d'alerte : on simule des métriques et on vérifie
+# que l'alerte se déclenche (ou non) au bon moment.
+rule_files:
+  - alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'meditrack_suspected_injection_total{endpoint="/api/patients/recherche"}'
+        values: "0 0 3 3 3"
+      - series: 'meditrack_access_denied_total{endpoint="/api/dossiers/<int:dossier_id>"}'
+        values: "0 2 5 9 12"
+      - series: "meditrack_login_failures_total"
+        values: "0 0 1 1 1"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MeditrackTentativeInjection
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              endpoint: /api/patients/recherche
+            exp_annotations:
+              summary: "Tentative d'injection détectée sur /api/patients/recherche"
+              runbook: docs/plan-reponse-incident.md
+      - eval_time: 3m
+        alertname: MeditrackAccesAnormaux
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Plus de 5 accès refusés en 5 minutes : exploration possible des identifiants de dossiers"
+              runbook: docs/plan-reponse-incident.md
+      - eval_time: 3m
+        alertname: MeditrackBourrageIdentifiants
+        exp_alerts: []

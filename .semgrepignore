@@ -1,0 +1,4 @@
+:include .gitignore
+
+# Pod volontairement non conforme, utilisé pour prouver que Kyverno le refuse.
+tests/k8s/

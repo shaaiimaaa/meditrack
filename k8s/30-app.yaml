@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meditrack
+  namespace: meditrack
+  labels:
+    app: meditrack
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: meditrack
+  template:
+    metadata:
+      labels:
+        app: meditrack
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: meditrack-app
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: meditrack
+          image: meditrack:dev       # remplacé par l'image construite (étiquette = commit)
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            # Tous les secrets sont fournis à l'exécution par le Secret Kubernetes,
+            # créé par scripts/create-secrets.sh : rien n'est écrit dans le dépôt.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: meditrack-secrets, key: database-url }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: meditrack-secrets, key: jwt-secret }
+            - name: SEED_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: meditrack-secrets, key: seed-password }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: meditrack
+  namespace: meditrack
+spec:
+  selector:
+    app: meditrack
+  ports:
+    - port: 80
+      targetPort: 8080
