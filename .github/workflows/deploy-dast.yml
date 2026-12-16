@@ -15,7 +15,10 @@ permissions:
 
 jobs:
   deploy-dast:
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04 : sur 24.04, le profil AppArmor de containerd bloque les signaux
+    # entre processus d'un même conteneur (PostgreSQL ne peut plus démarrer).
+    # Bug connu de l'hôte (Launchpad #2065423), sans lien avec nos manifests.
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     env:
       KUBECONFIG: /etc/rancher/k3s/k3s.yaml
