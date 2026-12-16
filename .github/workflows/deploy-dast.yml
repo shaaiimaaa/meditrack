@@ -35,10 +35,10 @@ jobs:
 
       - name: Installer Kyverno et les politiques d'admission
         run: |
-          kubectl create -f https://github.com/kyverno/kyverno/releases/latest/download/install.yaml >/dev/null
+          kubectl create -f https://github.com/kyverno/kyverno/releases/download/v1.20.0/install.yaml >/dev/null
           kubectl -n kyverno wait --for=condition=Available deployment --all --timeout=300s
           for i in $(seq 1 20); do kubectl apply -f kyverno/ && break; sleep 5; done
-          kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
+          kubectl get validatingpolicies.policies.kyverno.io
 
       - name: Déployer MediTrack (secrets générés à la volée, réseau segmenté)
         run: |
@@ -54,10 +54,17 @@ jobs:
       - name: "Preuve : une charge non durcie est refusée par Kyverno"
         run: |
           mkdir -p preuves-ci
-          if kubectl apply -f tests/k8s/pod-non-conforme.yaml 2> preuves-ci/refus-admission.txt; then
-            echo "ERREUR : le pod non conforme a été accepté"; exit 1
-          fi
+          # Kyverno enregistre son webhook quelques secondes après la politique : on réessaie.
+          for i in $(seq 1 24); do
+            if kubectl apply -f tests/k8s/pod-non-conforme.yaml 2> preuves-ci/refus-admission.txt; then
+              kubectl -n meditrack delete pod pod-non-conforme --wait=false >/dev/null 2>&1 || true
+              sleep 5
+            else
+              break
+            fi
+          done
           cat preuves-ci/refus-admission.txt
+          grep -q "Refusé" preuves-ci/refus-admission.txt || { echo "ERREUR : le pod non conforme n'a pas été refusé par Kyverno"; exit 1; }
 
       - name: "Preuve : segmentation réseau (la base n'est joignable que par l'application)"
         run: |
