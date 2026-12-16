@@ -17,7 +17,7 @@ jobs:
   unit-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: echo "Tests applicatifs à ajouter quand l'application existe"
 
   # ==================== SÉCURITÉ ===================
@@ -27,14 +27,14 @@ jobs:
     container:
       image: semgrep/semgrep
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: semgrep scan --config auto --severity ERROR --error
 
   # 2) Analyse des dépendances
   deps-trivy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: >
           docker run --rm -v "$PWD:/src" aquasec/trivy:latest
           fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
@@ -43,7 +43,7 @@ jobs:
   image-trivy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Pas encore de Dockerfile
         if: hashFiles('Dockerfile') == ''
         run: echo "Dockerfile absent, scan d'image ignoré (M2 l'ajoutera)"
@@ -60,7 +60,7 @@ jobs:
   secrets-gitleaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # tout l'historique, pas seulement le dernier commit
       - run: >
@@ -71,7 +71,7 @@ jobs:
   iac-trivy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: >
           docker run --rm -v "$PWD:/src" aquasec/trivy:latest
           config --severity HIGH,CRITICAL --exit-code 1 /src
@@ -86,7 +86,7 @@ jobs:
   #   needs: [unit-tests, sast-semgrep, deps-trivy, image-trivy, secrets-gitleaks, iac-trivy]
   #   runs-on: [self-hosted, cluster-local]
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v5
   #     - run: kubectl apply -n staging -f k8s/
 
   # ====================== DAST =====================
