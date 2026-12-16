@@ -1,0 +1,16 @@
+# Rule 2: allow incoming traffic to the application, only on its HTTP port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-app
+  namespace: app
+spec:
+  podSelector:
+    matchLabels:
+      app: monapp
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8000

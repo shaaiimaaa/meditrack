@@ -1,0 +1,27 @@
+﻿Commande : kubectl get validatingpolicy
+NAME                             AGE   READY
+disallow-latest-tag              76s   true
+disallow-privileged-containers   76s   true
+disallow-root-user               76s   true
+require-resource-limits          76s   true
+
+Commande : kubectl apply -f tests/kyverno/bad-pods.yaml.tpl (4 pods volontairement non conformes)
+Error from server: error when creating "tests\\kyverno\\bad-pods.yaml.tpl": admission webhook "vpol.validate.kyverno.svc-fail-finegrained-disallow-root-user" denied the request: Policy disallow-root-user failed: Ex├⌐cution en root interdite : d├⌐finir spec.securityContext.runAsNonRoot=true ainsi que securityContext.runAsNonRoot=true et un runAsUser diff├⌐rent de 0 sur chaque conteneur.
+Error from server: error when creating "tests\\kyverno\\bad-pods.yaml.tpl": admission webhook "vpol.validate.kyverno.svc-fail-finegrained-disallow-privileged-containers" denied the request: Policy disallow-privileged-containers failed: Conteneur privil├⌐gi├⌐ interdit : d├⌐finir securityContext.privileged=false et securityContext.allowPrivilegeEscalation=false sur chaque conteneur.
+Error from server: error when creating "tests\\kyverno\\bad-pods.yaml.tpl": admission webhook "vpol.validate.kyverno.svc-fail-finegrained-require-resource-limits" denied the request: Policy require-resource-limits failed: Limites de ressources obligatoires : d├⌐finir resources.requests et resources.limits (cpu et memory) sur chaque conteneur.
+Error from server: error when creating "tests\\kyverno\\bad-pods.yaml.tpl": admission webhook "vpol.validate.kyverno.svc-fail-finegrained-disallow-latest-tag" denied the request: Policy disallow-latest-tag failed: Tag d'image interdit : utiliser un tag explicite (jamais "latest") ou un digest @sha256 pour chaque conteneur.
+
+Commande : kubectl get pods -n app (aucun pod bad-* cree)
+NAME                     READY   STATUS    RESTARTS   AGE
+monapp-9cddfcbd7-hjc8l   1/1     Running   0          35s
+postgres-0               1/1     Running   0          20m
+
+Commande : kubectl rollout restart deployment/monapp -n app (les pods durcis passent apres application des politiques)
+deployment.apps/monapp restarted
+Waiting for deployment "monapp" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "monapp" rollout to finish: 1 old replicas are pending termination...
+deployment "monapp" successfully rolled out
+NAME                      READY   STATUS        RESTARTS   AGE   IP              NODE       NOMINATED NODE   READINESS GATES
+monapp-64cfcf45bb-jk9jk   1/1     Running       0          12s   10.244.120.84   minikube   <none>           <none>
+monapp-9cddfcbd7-hjc8l    1/1     Terminating   0          47s   10.244.120.83   minikube   <none>           <none>
+postgres-0                1/1     Running       0          20m   10.244.120.68   minikube   <none>           <none>

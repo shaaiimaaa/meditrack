@@ -1,0 +1,43 @@
+﻿Commande : kubectl get all,pvc,sa,secret -n app -o wide
+NAME                          READY   STATUS    RESTARTS   AGE   IP              NODE       NOMINATED NODE   READINESS GATES
+pod/monapp-64cfcf45bb-jk9jk   1/1     Running   0          33s   10.244.120.84   minikube   <none>           <none>
+pod/postgres-0                1/1     Running   0          20m   10.244.120.68   minikube   <none>           <none>
+
+NAME               TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/monapp     ClusterIP   10.110.206.118   <none>        8000/TCP   20m   app=monapp
+service/postgres   ClusterIP   10.104.177.8     <none>        5432/TCP   20m   app=postgres
+
+NAME                     READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES         SELECTOR
+deployment.apps/monapp   1/1     1            1           20m   monapp       monapp:0.1.0   app=monapp
+
+NAME                                DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES         SELECTOR
+replicaset.apps/monapp-64cfcf45bb   1         1         1       33s   monapp       monapp:0.1.0   app=monapp,pod-template-hash=64cfcf45bb
+replicaset.apps/monapp-985848855    0         0         0       89s   monapp       monapp:0.1.0   app=monapp,pod-template-hash=985848855
+replicaset.apps/monapp-9cddfcbd7    0         0         0       68s   monapp       monapp:0.1.0   app=monapp,pod-template-hash=9cddfcbd7
+replicaset.apps/monapp-d8756d5b8    0         0         0       20m   monapp       monapp:0.1.0   app=monapp,pod-template-hash=d8756d5b8
+
+NAME                        READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/postgres   1/1     20m   postgres     postgres:16.4
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/postgres-data   Bound    pvc-808dc45c-ac05-4e0c-ae86-5cf0b31fe436   1Gi        RWO            standard       <unset>                 20m   Filesystem
+
+NAME                       AGE
+serviceaccount/default     20m
+serviceaccount/monapp-sa   20m
+
+NAME                    TYPE     DATA   AGE
+secret/monapp-secrets   Opaque   2      20m
+
+Commande : kubectl exec -n app deploy/monapp -- id
+uid=10001(appuser) gid=10001(appgroup) groups=10001(appgroup)
+
+Commande : kubectl exec -n app deploy/monapp -- touch /etc/preuve (doit echouer : systeme de fichiers racine en lecture seule)
+touch: cannot touch '/etc/preuve': Read-only file system
+command terminated with exit code 1
+
+Commande : kubectl get deploy monapp -n app -o jsonpath (securityContext pod, securityContext conteneur, ressources)
+{"fsGroup":10001,"runAsGroup":10001,"runAsNonRoot":true,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}}
+{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":10001,"runAsNonRoot":true,"runAsUser":10001}
+{"limits":{"cpu":"250m","memory":"256Mi"},"requests":{"cpu":"50m","memory":"96Mi"}}
+

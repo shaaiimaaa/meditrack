@@ -1,0 +1,22 @@
+# Rule 3b: the counterpart ingress rule for the database. Without it, the
+# default-deny policy would also drop the application's packets on arrival.
+# Only pods labelled app=monapp may reach PostgreSQL on port 5432.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-db-from-app
+  namespace: app
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: monapp
+      ports:
+        - protocol: TCP
+          port: 5432

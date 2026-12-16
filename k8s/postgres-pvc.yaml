@@ -1,0 +1,15 @@
+# Persistent storage for PostgreSQL. The default StorageClass of minikube
+# (k8s.io/minikube-hostpath) provisions the volume dynamically.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: app
+  labels:
+    app: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,52 @@
+# Politique Kyverno 1/4 : refuser les pods qui tournent (ou peuvent tourner) en root.
+# ValidatingPolicy (policies.kyverno.io/v1, CEL) : Kyverno 1.20 n'applique plus
+# l'API historique ClusterPolicy (kyverno.io/v1). L'action "Deny" correspond au
+# mode Enforce : la creation du pod est refusee.
+# Les namespaces systeme sont exclus pour ne pas bloquer les composants du cluster.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-root-user
+  annotations:
+    policies.kyverno.io/title: Disallow Root User
+    policies.kyverno.io/category: Pod Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Refuse les pods qui ne demandent pas explicitement une execution non-root
+      (runAsNonRoot: true) au niveau du pod et de chaque conteneur.
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: exclure-namespaces-systeme
+      expression: "!(request.namespace in ['kube-system', 'kube-public', 'kube-node-lease', 'kyverno'])"
+  variables:
+    - name: containers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: >-
+        has(object.spec.securityContext) &&
+        has(object.spec.securityContext.runAsNonRoot) &&
+        object.spec.securityContext.runAsNonRoot == true &&
+        (!has(object.spec.securityContext.runAsUser) || object.spec.securityContext.runAsUser != 0) &&
+        variables.containers.all(c,
+          has(c.securityContext) &&
+          has(c.securityContext.runAsNonRoot) &&
+          c.securityContext.runAsNonRoot == true &&
+          (!has(c.securityContext.runAsUser) || c.securityContext.runAsUser != 0)
+        )
+      message: >-
+        Exécution en root interdite : définir spec.securityContext.runAsNonRoot=true
+        ainsi que securityContext.runAsNonRoot=true et un runAsUser différent de 0
+        sur chaque conteneur.

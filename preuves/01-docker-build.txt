@@ -1,0 +1,11 @@
+﻿Commande : docker build -t monapp:0.1.0 .
+#16 exporting manifest list sha256:19f3f40dac2d0336f3ad46a827fb816839dd4d2cc01e3fd59043f27333f3c1ab 0.0s done
+#16 naming to docker.io/library/monapp:0.1.0 done
+#16 unpacking to docker.io/library/monapp:0.1.0 done
+#16 DONE 0.1s
+
+Commande : docker run --rm monapp:0.1.0 id
+uid=10001(appuser) gid=10001(appgroup) groups=10001(appgroup)
+
+Commande : docker run --rm -d -p 18000:8000 monapp:0.1.0 (puis GET /health)
+{"status":"ok"}

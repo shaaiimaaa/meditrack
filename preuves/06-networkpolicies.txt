@@ -1,0 +1,27 @@
+﻿Commande : kubectl get networkpolicy -n app
+NAME                   POD-SELECTOR   AGE
+allow-app-to-db        app=monapp     22m
+allow-db-from-app      app=postgres   22m
+allow-dns-egress       <none>         22m
+allow-ingress-to-app   app=monapp     22m
+default-deny-all       <none>         22m
+
+Test 1 : acces HTTP a l'application depuis un pod hors du namespace app (namespace default) -> autorise
+pod/nettest-app created
+NAME          READY   STATUS      RESTARTS   AGE
+nettest-app   0/1     Completed   0          10s
+Reponse : {"status":"ok"}
+
+Test 2 : acces PostgreSQL depuis un pod hors du namespace app (namespace default) -> bloque
+pod/nettest-db created
+NAME         READY   STATUS      RESTARTS   AGE
+nettest-db   0/1     Completed   0          12s
+nc: postgres.app.svc.cluster.local (10.104.177.8:5432): Connection timed out
+nc_exit=1
+
+Test 3 : depuis le pod monapp (DNS OK, PostgreSQL autorise, Internet bloque)
+health: {"status":"ok"}
+dns postgres: ['10.104.177.8']
+tcp postgres:5432 OK
+external 1.1.1.1:443 bloque: TimeoutError
+
