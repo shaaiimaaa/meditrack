@@ -38,7 +38,6 @@ GitHub ─▶ Pipeline : tests · Semgrep · Trivy (dépendances, image, IaC) ·
 | `observability/alert-rules.yaml` | Règles d'alerte Prometheus (testées par `promtool`) |
 | `scripts/` | Cluster de CI, secrets aléatoires, scan ZAP, attaques de démonstration |
 | `docs/` | Failles, modèle de menace STRIDE, plan de réponse à incident, rotation du secret |
-| `docs/demo.md` | Scénario minuté de la démo en direct, avec plan B |
 | `preuves/` | Captures des preuves (pipeline qui bloque, fusion bloquée) |
 
 ## Lancer en local sur Kubernetes (minikube, Docker Desktop…)
