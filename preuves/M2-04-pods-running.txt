@@ -1,0 +1,4 @@
+Commande : kubectl -n meditrack get pods -o wide
+NAME                         READY   STATUS    RESTARTS      AGE     IP              NODE       NOMINATED NODE   READINESS GATES
+meditrack-75d7f6fcfc-czmw7   1/1     Running   1 (70s ago)   2m21s   10.244.120.93   minikube   <none>           <none>
+postgres-7b48ccd94b-fvblc    1/1     Running   0             2m21s   10.244.120.94   minikube   <none>           <none>
