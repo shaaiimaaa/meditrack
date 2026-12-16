@@ -4,6 +4,5 @@ gunicorn==27.0.1
 SQLAlchemy==2.1.10
 psycopg2-binary==2.9.13
 prometheus-client==0.27.0
-# FAILLE F1 (dépendance vulnérable) : PyJWT 1.7.1 est touché par plusieurs CVE
-# (dont CVE-2022-29217), corrigées dans les versions 2.x.
-PyJWT==1.7.1
+# Correction F1 : PyJWT à jour (la 1.7.1 avait 1 CVE CRITICAL et 5 HIGH, dont CVE-2022-29217).
+PyJWT==2.15.1
