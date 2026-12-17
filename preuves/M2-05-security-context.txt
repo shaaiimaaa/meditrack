@@ -1,0 +1,3 @@
+Commande : kubectl -n meditrack get pod -l app=meditrack -o jsonpath=...
+{"runAsGroup":65532,"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}}
+{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}
