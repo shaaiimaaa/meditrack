@@ -45,8 +45,8 @@ Rôles : **responsable incident** = M4 · **technique cluster** = M2 · **secret
 
 | Phase | Ce qui s'est passé | Preuve |
 | --- | --- | --- |
-| Détecter | L'attaque `' OR 1=1 --` est rejouée sur `/api/patients/recherche`. La métrique `meditrack_suspected_injection_total` augmente, un journal `security.suspected_injection` apparaît, et l'alerte `MeditrackTentativeInjection` passe à l'état « firing ». | Artefact `dast-et-preuves` : `metriques-securite.txt`, `journaux-detection.txt` ; test promtool |
-| Contenir | Version corrigée déjà en place : la requête paramétrée renvoie une liste vide. Par précaution, la clé JWT est changée (`ROTATE=1`). | `attaque-injection.txt` |
-| Éradiquer | Faille F4 corrigée (commit « Correction F4 ») et test `test_securite_injection_sql_sans_effet` ajouté. | Historique Git, tests verts |
-| Rétablir | Redéploiement par le pipeline, scan ZAP sans alerte d'injection. | Run « Déploiement et DAST » sur la PR |
-| Apprendre | Le détecteur par motifs génère des faux positifs (« O'Brien ») : il alerte sans bloquer. Pistes : limitation de débit, WAF devant l'API. | Ce document |
+| Détecter | L'attaque `' OR 1=1 --` est rejouée sur `/api/patients/recherche`. La recherche paramétrée renvoie une liste vide. La métrique `meditrack_suspected_injection_total` augmente et un journal `security.suspected_injection` apparaît. Les règles d'alerte sont validées avec `promtool` sur des données simulées ; le déclenchement d'une alerte en temps réel n'est pas revendiqué. | `preuves/M4-03-injection.txt`, `preuves/M4-04-metrics.txt`, `preuves/M4-07-logs.jsonl`, `preuves/M4-05-alerts.txt` |
+| Contenir | L'application corrigée traite la charge comme une valeur de recherche littérale. Aucun changement de clé JWT n'est revendiqué dans cet exercice. | `preuves/M4-03-injection.txt` |
+| Éradiquer | La protection contre l'injection repose sur une requête SQL paramétrée. La détection par motifs complète cette protection en journalisant les tentatives suspectes. | Code de `app/routes.py` et `app/observability.py` |
+| Rétablir | L'endpoint de recherche répond correctement après la tentative : la recherche normale fonctionne et la charge d'injection ne retourne aucun patient. | `preuves/M4-03-injection.txt` |
+| Apprendre | Le détecteur par motifs peut générer des faux positifs (« O'Brien ») et des contournements restent possibles. Il alerte sans remplacer la protection par requête paramétrée. Pistes : limitation de débit et WAF devant l'API. | Ce document |

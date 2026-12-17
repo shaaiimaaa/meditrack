@@ -1,0 +1,4 @@
+Le patient amine.bs (dossier 1) demande le dossier 2 (vulnérable = 200 ; corrigé = 403) :
+{"error":"acc\u00e8s refus\u00e9"}
+
+Code HTTP : 403
