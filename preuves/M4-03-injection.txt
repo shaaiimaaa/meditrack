@@ -1,0 +1,5 @@
+Recherche normale « Ben » :
+[{"date_naissance":"1990-03-12","id":1,"nom":"Ben Salah","prenom":"Amine"}]
+
+Recherche piégée « ' OR 1=1 -- » (vulnérable = tous les patients ; corrigé = liste vide) :
+[]
