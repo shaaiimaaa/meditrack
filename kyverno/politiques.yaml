@@ -1,11 +1,12 @@
 # Contrôle d'admission (Kyverno 1.20, format ValidatingPolicy en CEL) :
 # tout pod du namespace meditrack qui ne respecte pas ces règles est REFUSÉ
-# à la création (validationActions: Deny).
+# à la création (validationActions: Deny, failurePolicy: Fail).
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
   name: meditrack-durcissement
 spec:
+  failurePolicy: Fail
   validationActions: [Deny]
   evaluation:
     background:
@@ -21,12 +22,23 @@ spec:
         resources: ["pods"]
   variables:
     - name: conteneurs
-      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
   validations:
     - expression: >-
         has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot)
         && object.spec.securityContext.runAsNonRoot == true
       message: "Refusé : le pod doit s'exécuter sans root (spec.securityContext.runAsNonRoot: true)."
+    - expression: >-
+        has(object.spec.securityContext)
+        && (!has(object.spec.securityContext.runAsUser) || object.spec.securityContext.runAsUser != 0)
+        && variables.conteneurs.all(c, !has(c.securityContext) || !has(c.securityContext.runAsNonRoot)
+        || c.securityContext.runAsNonRoot == true)
+        && variables.conteneurs.all(c, !has(c.securityContext) || !has(c.securityContext.runAsUser)
+        || c.securityContext.runAsUser != 0)
+      message: "Refusé : aucun conteneur ne doit s'exécuter en root (runAsNonRoot: true, runAsUser différent de 0)."
     - expression: >-
         variables.conteneurs.all(c, has(c.securityContext) && has(c.securityContext.allowPrivilegeEscalation)
         && c.securityContext.allowPrivilegeEscalation == false)
@@ -40,8 +52,14 @@ spec:
         && c.securityContext.readOnlyRootFilesystem == true)
       message: "Refusé : le système de fichiers racine doit être en lecture seule."
     - expression: >-
+        variables.conteneurs.all(c, has(c.securityContext) && has(c.securityContext.capabilities)
+        && has(c.securityContext.capabilities.drop) && 'ALL' in c.securityContext.capabilities.drop)
+      message: "Refusé : chaque conteneur doit supprimer toutes les capacités (capabilities.drop: [ALL])."
+    - expression: >-
         variables.conteneurs.all(c, has(c.resources) && has(c.resources.limits)
         && 'cpu' in c.resources.limits && 'memory' in c.resources.limits)
       message: "Refusé : chaque conteneur doit déclarer des limites CPU et mémoire."
-    - expression: "variables.conteneurs.all(c, c.image.contains(':') && !c.image.endsWith(':latest'))"
+    - expression: >-
+        variables.conteneurs.all(c, !c.image.endsWith(':latest')
+        && (c.image.matches('^([^/]+/)*[^/:]+:[^/:]+$') || c.image.matches('^.+@sha256:[0-9a-f]{64}$')))
       message: "Refusé : chaque image doit avoir une étiquette précise (pas de « latest »)."

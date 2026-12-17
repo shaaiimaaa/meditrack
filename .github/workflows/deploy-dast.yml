@@ -57,17 +57,23 @@ jobs:
       - name: "Preuve : une charge non durcie est refusée par Kyverno"
         run: |
           mkdir -p preuves-ci
+          : > preuves-ci/refus-admission.txt
           # Kyverno enregistre son webhook quelques secondes après la politique : on réessaie.
-          for i in $(seq 1 24); do
-            if kubectl apply -f tests/k8s/pod-non-conforme.yaml 2> preuves-ci/refus-admission.txt; then
-              kubectl -n meditrack delete pod pod-non-conforme --wait=false >/dev/null 2>&1 || true
-              sleep 5
-            else
-              break
-            fi
+          for cas in pod-non-conforme pod-contournement-root pod-contournement-latest pod-contournement-sans-drop; do
+            fichier="preuves-ci/refus-${cas}.txt"
+            for i in $(seq 1 24); do
+              if kubectl apply -f "tests/k8s/${cas}.yaml" 2> "$fichier"; then
+                kubectl -n meditrack delete pod "$cas" --wait=false >/dev/null 2>&1 || true
+                sleep 5
+              else
+                break
+              fi
+            done
+            cat "$fichier"
+            grep -q "Refusé" "$fichier" || { echo "ERREUR : ${cas} n'a pas été refusé par Kyverno"; exit 1; }
+            echo "=== ${cas} ===" >> preuves-ci/refus-admission.txt
+            cat "$fichier" >> preuves-ci/refus-admission.txt
           done
-          cat preuves-ci/refus-admission.txt
-          grep -q "Refusé" preuves-ci/refus-admission.txt || { echo "ERREUR : le pod non conforme n'a pas été refusé par Kyverno"; exit 1; }
 
       - name: "Preuve : segmentation réseau (la base n'est joignable que par l'application)"
         run: |

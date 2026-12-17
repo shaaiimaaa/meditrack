@@ -1,0 +1,24 @@
+# Pod volontairement non conforme : l'image est sur un registre avec port
+# (localhost:5000) mais ne porte aucune étiquette, donc :latest implicitement.
+# Doit être refusé par Kyverno (règle : étiquette précise obligatoire).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-contournement-latest
+  namespace: meditrack
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: localhost:5000/meditrack
+      command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        limits: { cpu: 100m, memory: 32Mi }

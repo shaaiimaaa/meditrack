@@ -176,19 +176,28 @@ La défense en profondeur repose sur deux couches :
    mode `enforce: baseline` (bloque conteneurs privilégiés, `hostNetwork`, `hostPID`, etc.)
    et `warn`/`audit: restricted`.
 2. **Kyverno 1.20** (`kyverno/politiques.yaml`) : une `ValidatingPolicy` (`policies.kyverno.io/v1`,
-   expressions CEL) nommée `meditrack-durcissement`, en mode `validationActions: [Deny]`,
-   ciblant les Pods (`CREATE`, `UPDATE`) du namespace `meditrack` avec 6 règles :
-   - `spec.securityContext.runAsNonRoot == true` (pas de root) ;
+   expressions CEL) nommée `meditrack-durcissement`, avec `failurePolicy: Fail` et
+   `validationActions: [Deny]`, ciblant les Pods (`CREATE`, `UPDATE`) du namespace `meditrack`
+   (et, par auto-génération Kyverno, les contrôleurs de charges de travail) avec 8 règles :
+   - `spec.securityContext.runAsNonRoot == true` (pas de root au niveau du pod) ;
+   - aucun conteneur (y compris `initContainers` et `ephemeralContainers`) ne peut imposer
+     `runAsNonRoot: false` ou `runAsUser: 0` ; `spec.securityContext.runAsUser` doit aussi être différent de 0 ;
    - `allowPrivilegeEscalation == false` sur chaque conteneur (pas d'élévation de privilèges) ;
    - `privileged` interdit sur chaque conteneur ;
    - `readOnlyRootFilesystem == true` sur chaque conteneur ;
+   - `capabilities.drop` doit contenir `ALL` sur chaque conteneur ;
    - `resources.limits.cpu` et `resources.limits.memory` obligatoires ;
-   - tag d'image explicite obligatoire et différent de `latest`.
+   - image avec étiquette explicite (`nom:étiquette`, y compris pour un registre avec port)
+     ou empreinte `@sha256:...`, et jamais `:latest`.
 
-Preuve de rejet (`tests/k8s/pod-non-conforme.yaml`, `preuves/M2-07-kyverno-refus.txt`) :
-le pod volontairement non durci (image `busybox:latest`, `runAsUser: 0`,
+Preuve de rejet (`preuves/M2-07-kyverno-refus.txt`) : le pod volontairement non durci
+`tests/k8s/pod-non-conforme.yaml` (image `busybox:latest`, `runAsUser: 0`,
 `allowPrivilegeEscalation: true`, sans limites) déclenche l'avertissement PodSecurity
 `restricted` et est **refusé** par le webhook Kyverno (`Policy meditrack-durcissement failed: Refusé : le pod doit s'exécuter sans root...`).
+Trois charges de contournement sont également refusées : `pod-contournement-root.yaml`
+(`runAsNonRoot: true` au pod mais `runAsNonRoot: false` / `runAsUser: 0` dans le conteneur),
+`pod-contournement-latest.yaml` (`localhost:5000/meditrack`, sans étiquette malgré le port
+du registre) et `pod-contournement-sans-drop.yaml` (capacités non supprimées).
 
 ---
 
@@ -234,7 +243,7 @@ Toutes les preuves locales sur la version finale sont enregistrées dans `preuve
 | `preuves/M2-04-pods-running.txt` | Pods `postgres` et `meditrack` en `Running` (`1/1`) |
 | `preuves/M2-05-security-context.txt` | `securityContext` restrictif (non-root, lecture seule, `drop: ALL`) |
 | `preuves/M2-06-rbac-secrets.txt` | Droits RBAC nuls pour `meditrack-app`, token non monté, `secretKeyRef` sans valeur en clair |
-| `preuves/M2-07-kyverno-refus.txt` | Rejet de `tests/k8s/pod-non-conforme.yaml` par Kyverno |
+| `preuves/M2-07-kyverno-refus.txt` | Rejet par Kyverno de `pod-non-conforme.yaml` et des contournements (`root` dans le conteneur, image sans étiquette sur registre avec port, capacités non supprimées) |
 | `preuves/M2-08-networkpolicies.txt` | `test-reseau` bloqué vers `postgres:5432` et `GET /health` OK (`{"status":"ok"}`) |
 
 En complément, le workflow CI `.github/workflows/deploy-dast.yml` rejoue ces mêmes contrôles

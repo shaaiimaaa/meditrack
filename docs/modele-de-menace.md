@@ -25,7 +25,7 @@
 | **I**nformation disclosure (fuite) | Lire le dossier d'un autre patient | F5 | Contrôle d'appartenance, refus 403 journalisé, alerte `MeditrackAccesAnormaux` | `attaques.sh idor` : 200 avant, 403 après |
 | **I**nformation disclosure | Trace d'erreur révélant la structure SQL | F2 | Debug désactivé, message générique avec `request_id` | ZAP 90022 avant, absent après |
 | **I**nformation disclosure | Donnée de santé dans les journaux | — | Chemin journalisé sans query string, aucun corps de requête ni token journalisé | Revue de `observability.py` |
-| **D**enial of service (déni de service) | Saturer l'API ou la base | — | Limites CPU/mémoire obligatoires (Kyverno), sondes de santé | Politique `exiger-limites` |
+| **D**enial of service (déni de service) | Saturer l'API ou la base | — | Limites CPU/mémoire obligatoires (Kyverno), sondes de santé | Politique `meditrack-durcissement` |
 | **E**levation of privilege (élévation) | S'échapper du conteneur ou pivoter dans le cluster | F2 (root) | Non-root, système de fichiers en lecture seule, capabilities supprimées, aucun droit API (pas de token monté), NetworkPolicies en refus par défaut, Kyverno en Enforce | Pod non conforme refusé ; pod quelconque bloqué vers la base |
 
 ## Cartographie OWASP Top 10:2025

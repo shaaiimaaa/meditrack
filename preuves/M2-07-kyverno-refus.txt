@@ -1,7 +1,25 @@
 Commande : kubectl get validatingpolicy
 NAME                     AGE     READY
-meditrack-durcissement   2m23s   true
+meditrack-durcissement   9m43s   true
 
 Commande : kubectl apply -f tests/k8s/pod-non-conforme.yaml
 Warning: would violate PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "test" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "test" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "test" must set securityContext.runAsNonRoot=true), runAsUser=0 (container "test" must not set runAsUser=0), seccompProfile (pod or container "test" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
 Error from server: error when creating "tests/k8s/pod-non-conforme.yaml": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy meditrack-durcissement failed: Refusé : le pod doit s'exécuter sans root (spec.securityContext.runAsNonRoot: true).
+exit=1
+
+Commande : kubectl apply -f tests/k8s/pod-contournement-root.yaml
+# securityContext du pod correct (runAsNonRoot: true), mais le conteneur impose runAsNonRoot: false et runAsUser: 0
+Warning: would violate PodSecurity "restricted:latest": runAsNonRoot != true (container "test" must not set securityContext.runAsNonRoot=false), runAsUser=0 (container "test" must not set runAsUser=0)
+Error from server: error when creating "tests/k8s/pod-contournement-root.yaml": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy meditrack-durcissement failed: Refusé : aucun conteneur ne doit s'exécuter en root (runAsNonRoot: true, runAsUser différent de 0).
+exit=1
+
+Commande : kubectl apply -f tests/k8s/pod-contournement-latest.yaml
+# image localhost:5000/meditrack : le port du registre contient « : » mais aucune étiquette n'est fournie
+Error from server: error when creating "tests/k8s/pod-contournement-latest.yaml": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy meditrack-durcissement failed: Refusé : chaque image doit avoir une étiquette précise (pas de « latest »).
+exit=1
+
+Commande : kubectl apply -f tests/k8s/pod-contournement-sans-drop.yaml
+# capacités par défaut non supprimées (pas de capabilities.drop: ["ALL"])
+Warning: would violate PodSecurity "restricted:latest": unrestricted capabilities (container "test" must set securityContext.capabilities.drop=["ALL"])
+Error from server: error when creating "tests/k8s/pod-contournement-sans-drop.yaml": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy meditrack-durcissement failed: Refusé : chaque conteneur doit supprimer toutes les capacités (capabilities.drop: [ALL]).
+exit=1

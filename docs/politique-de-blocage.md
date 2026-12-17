@@ -43,8 +43,8 @@ Chaque exception est écrite avec : identifiant, raison, auteur, date d'expirati
 
 | Exception | Contrôle | Raison | Échéance |
 | --- | --- | --- | --- |
-| Dossier `tests/k8s/` exclu (`--skip-dirs` et `.semgrepignore`) | `iac-trivy`, `sast-semgrep` | Il contient un pod **volontairement** non conforme, qui sert à prouver que Kyverno le refuse. Le bloquer empêcherait la preuve. | Permanente, revue à chaque modification du dossier |
-| Images de base Chainguard en étiquette `latest` | `iac-trivy` (DS001, MEDIUM, non bloquant) | L'offre gratuite de Chainguard ne publie que `latest`. Risque compensé : l'image construite est rescannée par Trivy à chaque exécution, et l'image déployée porte l'empreinte du commit. | Figer par empreinte (digest) avant toute mise en production |
+| Dossier `tests/` exclu de Trivy IaC (`--skip-dirs /src/tests`) et `tests/k8s/` exclu de Semgrep (`.semgrepignore`) | `iac-trivy`, `sast-semgrep` | Il contient des pods **volontairement** non conformes, qui servent à prouver que Kyverno les refuse. Les bloquer empêcherait la preuve. | Permanente, revue à chaque modification du dossier |
+| Images de base Chainguard en étiquette `latest` | `iac-trivy` (DS-0001, MEDIUM, non bloquant) | L'offre gratuite de Chainguard ne publie que `latest`. Risque compensé : l'image construite est rescanée par Trivy à chaque exécution, et l'image déployée porte l'empreinte du commit. | Figer par empreinte (digest) avant toute mise en production |
 | Cluster de test sur Ubuntu 22.04 | `deploy-dast` | Bug AppArmor de containerd sur Ubuntu 24.04 (Launchpad #2065423) qui empêche PostgreSQL de démarrer. Ne touche pas les manifests. | À retirer quand l'image 24.04 de GitHub embarquera le correctif |
 
 **Échéances :** 14 jours pour une CRITICAL, 30 jours pour une HIGH.
