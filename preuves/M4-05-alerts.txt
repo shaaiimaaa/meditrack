@@ -1,0 +1,9 @@
+M4-05 - Validation des alertes Prometheus
+jeu. 17 déc. 2026 02:36:36 CET
+
+Checking /tmp/alert-rules.yaml
+  SUCCESS: 3 rules found
+
+
+Processing test file: /tmp/alert-rules.test.yaml
+  SUCCESS
