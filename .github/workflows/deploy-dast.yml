@@ -87,7 +87,30 @@ jobs:
       - name: Scan dynamique authentifié (OWASP ZAP)
         id: zap
         continue-on-error: true
-        run: bash scripts/ci-zap.sh
+        run: |
+          rc=0
+
+          ROLE=medecin REPORT_PREFIX=zap-rapport \
+            bash scripts/ci-zap.sh || rc=1
+
+          ROLE=patient REPORT_PREFIX=zap-patient \
+            bash scripts/ci-zap.sh || rc=1
+
+          ROLE=secretaire REPORT_PREFIX=zap-secretaire \
+            bash scripts/ci-zap.sh || rc=1
+
+          mkdir -p preuves-ci
+
+          for report in zap/zap-rapport.json zap/zap-patient.json zap/zap-secretaire.json; do
+            name=$(basename "$report" .json)
+            if [ -s "$report" ]; then
+              jq '[.site[] | {site: .["@name"], alerts: [.alerts[] | {id: .pluginid, name: .alert, risk: .riskdesc, count: .count}]}]' "$report" > "preuves-ci/${name}-resume.json" || rc=1
+            else
+              rc=1
+            fi
+          done
+
+          exit "$rc"
 
       - name: "Preuve : l'attaque est visible dans la télémétrie"
         if: always()
@@ -115,7 +138,6 @@ jobs:
         with:
           name: dast-et-preuves
           path: |
-            zap/zap-rapport.*
             preuves-ci/
 
       - name: Verdict du scan dynamique
